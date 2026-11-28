@@ -1,6 +1,8 @@
 # Undangan Pernikahan — Batak Nauli
 
-Undangan pernikahan Rian Chris Sesario Sinaga & Monaeka Sitinjak pada Sabtu, 23 Januari 2027 di Batam, dengan HTML, CSS, dan JavaScript biasa. Tidak ada database, backend, instalasi dependensi, atau proses build. Foto, ornamen Batak, font, dan musik disimpan lokal di `assets/`.
+Undangan pernikahan Rian Chris Sesario Sinaga & Monaeka Sitinjak pada Sabtu, 23 Januari 2027 di Batam. Frontend HTML/CSS/JavaScript tetap tanpa proses build dan dapat dihosting di GitHub Pages. Backend Supabase menyediakan daftar tamu, RSVP terpusat, autentikasi admin, dan analytics dasar. Foto, ornamen Batak, font, musik, dan SDK Supabase disimpan lokal di `assets/`.
+
+**Status aktivasi:** `backend-config.js` masih kosong. Kode backend siap, tetapi database cloud dan akun admin belum diprovisikan. Selama belum diaktifkan, undangan memakai alur WhatsApp sebelumnya. Ikuti [panduan aktivasi](docs/SETUP-SUPABASE.md) untuk menerapkan migrasi dan menghubungkan proyek Supabase.
 
 ## GitHub Pages
 
@@ -8,11 +10,13 @@ File website berada langsung di root repository. Di **Settings → Pages**, pili
 
 Alamat website setelah GitHub Pages aktif: https://monaeka-rianchris.github.io/
 
-Undangan personal: `https://monaeka-rianchris.github.io/?to=Nama%20Tamu`.
+Dashboard: `https://monaeka-rianchris.github.io/admin.html`.
+
+Undangan personal dibuat melalui dashboard dengan `?guest=kode-acak`. Tautan lama `?to=Nama%20Tamu` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat menyimpan RSVP ke database.
 
 ## Menjalankan secara lokal
 
-Buka `index.html` langsung di browser atau jalankan dari folder repository:
+Jalankan dari folder repository:
 
 ```sh
 python -m http.server 8080
@@ -34,10 +38,23 @@ Isi `whatsapp` dengan nomor pengantin berformat internasional, misalnya format `
 - Tautan lokasi Google Maps.
 - Galeri dengan lightbox, navigasi keyboard, dan penutupan Escape.
 - Musik lokal dengan kontrol putar/jeda.
-- Formulir RSVP menyiapkan pesan WhatsApp; pengunjung menyelesaikan pengiriman di WhatsApp.
-- Salinan ucapan disimpan di `localStorage` browser pengunjung. Ucapan tersebut hanya terlihat di perangkat itu, bukan buku tamu bersama.
-- Nama tamu melalui parameter `?to=`, diproses sebagai teks.
+- RSVP tersimpan satu per undangan, dapat diperbarui, dan divalidasi terhadap kuota. Pesan sukses hanya tampil setelah backend mengonfirmasi penyimpanan.
+- Dashboard admin: tambah/ubah/nonaktifkan tamu, kelompok, kuota, tautan personal, penanda kirim manual, filter, rekap, serta ekspor CSV.
+- Analytics kunjungan tautan personal, membuka undangan, klik lokasi, dan kalender; tidak menyimpan IP/lokasi ke tabel aplikasi dan menghormati Do Not Track.
+- WhatsApp sebagai pilihan tambahan; ketika backend belum aktif, salinan ucapan hanya tersimpan di browser pengunjung.
+- Nama tamu dan ucapan diproses sebagai teks.
 - Dukungan `prefers-reduced-motion` dan label aksesibilitas.
+
+## Pengujian backend
+
+Dependensi npm hanya untuk pengujian, bukan untuk menjalankan atau membangun frontend:
+
+```sh
+npm ci
+npm test
+```
+
+Pengujian menjalankan migrasi pada PostgreSQL lokal berbasis PGlite, termasuk hak akses anonim/non-admin/admin, kuota, idempotensi RSVP, jeda pembaruan, pencabutan tautan, dan deduplikasi analytics. Supabase Auth disimulasikan pada pengujian SQL; pengujian akun Supabase nyata tetap diperlukan setelah aktivasi.
 
 ## Aset
 

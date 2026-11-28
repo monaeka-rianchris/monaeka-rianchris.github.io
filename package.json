@@ -1,0 +1,12 @@
+{
+  "name": "rian-monaeka-invitation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Buildless wedding invitation with Supabase backend",
+  "scripts": {
+    "test": "node --test tests/database.test.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1"
+  }
+}

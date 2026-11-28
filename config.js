@@ -1,4 +1,4 @@
-// Ubah isi undangan di sini. Tidak memerlukan database atau proses build.
+// Isi undangan; konfigurasi Supabase berada di backend-config.js. Tidak perlu build.
 window.INVITATION = {
   couple: 'Rian Chris Sesario Sinaga & Monaeka Sitinjak',
   date: '2027-01-23T09:00:00+07:00',

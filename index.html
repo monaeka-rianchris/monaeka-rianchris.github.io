@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#150608">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="Undangan pernikahan Rian Chris Sesario Sinaga &amp; Monaeka Sitinjak. Sabtu, 23 Januari 2027, Batam. Mauliate Godang — Horas!">
   <meta property="og:title" content="Pernikahan Rian Chris Sesario Sinaga &amp; Monaeka Sitinjak">
   <meta property="og:description" content="Sebuah cerita, dua hati, satu janji. Buka undangan pernikahan kami.">
@@ -13,6 +14,9 @@
   <link rel="stylesheet" href="assets/fonts.css">
   <link rel="stylesheet" href="styles.css">
   <script src="config.js" defer></script>
+  <script src="assets/vendor/supabase-2.119.2.js" defer></script>
+  <script src="backend-config.js" defer></script>
+  <script src="backend.js" defer></script>
   <script src="app.js" defer></script>
   <noscript><style>.cover{display:none!important}body{overflow:auto!important}main[hidden]{display:block!important}.reveal{opacity:1!important;transform:none!important}</style></noscript>
 </head>
@@ -130,16 +134,19 @@
       <div class="section-heading reveal"><p class="eyebrow">Doa &amp; restu Anda</p><h2 id="rsvp-title">RSVP &amp; Ucapan</h2><p>Kehadiran dan doa restu Anda merupakan karunia yang tak ternilai harganya bagi kami.</p></div>
       <div class="rsvp-card reveal">
         <h3>Kirim Ucapan</h3>
-        <form id="rsvp-form">
-          <label for="rsvp-name">Nama</label><input id="rsvp-name" name="name" placeholder="Nama Anda" autocomplete="name" required minlength="2" maxlength="80">
-          <label for="rsvp-message">Ucapan &amp; doa</label><textarea id="rsvp-message" name="message" placeholder="Tuliskan doa terbaik untuk kedua mempelai…" required minlength="5" maxlength="1000" rows="4"></textarea>
+        <form id="rsvp-form" method="post">
+          <label for="rsvp-name">Nama</label><input id="rsvp-name" name="name" placeholder="Nama Anda" autocomplete="name" required minlength="2" maxlength="100">
+          <label for="rsvp-message">Ucapan &amp; doa <span class="optional-label">(opsional)</span></label><textarea id="rsvp-message" name="message" placeholder="Tuliskan doa terbaik untuk kedua mempelai…" maxlength="1000" rows="4"></textarea>
           <label for="rsvp-attendance">Konfirmasi kehadiran</label><div class="select-wrap"><select id="rsvp-attendance" name="attendance" required><option value="">Pilih kehadiran</option><option value="Hadir">Dengan senang hati, hadir</option><option value="Tidak hadir">Maaf, belum bisa hadir</option><option value="Belum pasti">Masih belum pasti</option></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></div>
-          <button class="button button-gold" type="submit"><svg class="icon"><use href="#i-mail"/></svg>Siapkan ucapan</button>
-          <p class="form-note">Konfirmasi dan ucapan disampaikan melalui WhatsApp.</p>
+          <div id="party-size-field" hidden><label for="rsvp-party-size">Jumlah orang yang hadir</label><input id="rsvp-party-size" name="partySize" type="number" min="1" max="1" value="1"><p class="form-note" id="quota-note"></p></div>
+          <p class="form-error" id="rsvp-error" role="alert"></p>
+          <button class="button button-gold" id="rsvp-submit" type="submit"><svg class="icon"><use href="#i-mail"/></svg><span id="rsvp-submit-label">Siapkan ucapan</span></button>
+          <p class="form-note" id="rsvp-mode-note" aria-live="polite">Konfirmasi dan ucapan disampaikan melalui WhatsApp.</p>
         </form>
-        <div class="rsvp-result" id="rsvp-result" hidden aria-live="polite"><span class="result-icon"><svg class="icon"><use href="#i-check"/></svg></span><h4>Ucapan Anda sudah siap</h4><p id="rsvp-result-text"></p><p id="rsvp-delivery-note">Lanjutkan ke WhatsApp untuk menyampaikan ucapan kepada pengantin.</p><a class="button button-gold" id="whatsapp-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Lanjutkan ke WhatsApp</a><button class="text-button" id="edit-rsvp" type="button">Ubah ucapan</button></div>
+        <div class="rsvp-result" id="rsvp-result" hidden aria-live="polite"><span class="result-icon"><svg class="icon"><use href="#i-check"/></svg></span><h4 id="rsvp-result-title">Ucapan Anda sudah siap</h4><p id="rsvp-result-text"></p><p id="rsvp-delivery-note">Lanjutkan ke WhatsApp untuk menyampaikan ucapan kepada pengantin.</p><a class="button button-gold" id="whatsapp-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Lanjutkan ke WhatsApp</a><button class="text-button" id="edit-rsvp" type="button">Ubah konfirmasi</button></div>
       </div>
-      <div class="personal-wish" id="personal-wish" hidden><p class="eyebrow">Ucapan Anda</p><h3 id="saved-wish-name"></h3><p id="saved-wish-message"></p><span id="saved-wish-status"></span><p class="local-note">Tersimpan di perangkat ini. Kirim melalui WhatsApp agar diterima pengantin.</p></div>
+      <div class="personal-wish" id="personal-wish" hidden><p class="eyebrow">Konfirmasi Anda</p><h3 id="saved-wish-name"></h3><p id="saved-wish-message"></p><span id="saved-wish-status"></span><p class="local-note" id="saved-wish-note">Tersimpan di perangkat ini. Kirim melalui WhatsApp agar diterima pengantin.</p></div>
+      <p class="analytics-note" id="analytics-note" hidden>Undangan mencatat kunjungan dan interaksi secara terbatas untuk membantu pengantin menyiapkan acara. Statistik memakai ID acak browser, tanpa menyimpan IP atau lokasi Anda.</p>
     </section>
 
     <footer class="closing" id="closing">

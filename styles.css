@@ -10,6 +10,7 @@
 @media(max-height:700px) and (max-width:700px){.cover-heading{margin-top:65px}.cover-heading h1{margin:.5rem 0;font-size:2.6rem}.cover-guest{margin-bottom:65px}.cover-guest h2{margin:.4rem 0}.cover-note{margin-bottom:.8rem}.hero-content{padding:5rem 1.2rem 7rem}.batak-house{width:85px;height:105px;margin-bottom:.8rem}.hero-title{margin:.8rem 0}.hero-intro{font-size:.8rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.reveal{transform:none;opacity:1}}
 .couple-names{display:flex;flex-direction:column;align-items:center;gap:.14em;white-space:normal!important;text-wrap:balance;overflow-wrap:break-word}
+.form-error{color:#ffc0b8;background:#68212255;border:1px solid #a8554e55;padding:.75rem 1rem;border-radius:4px;font-size:.85rem;margin-top:1rem;overflow-wrap:anywhere}.form-error:empty{display:none}.optional-label{color:var(--muted);font-size:.7rem;letter-spacing:0;text-transform:none}.analytics-note{max-width:540px;margin:2rem auto 0;font-size:.75rem;color:var(--muted);line-height:1.8}
 .couple-names>span{display:block;max-width:100%}
 .couple-names .couple-ampersand{font-size:.5em;line-height:1;color:var(--gold-soft);font-style:italic}
 .cover-heading{width:calc(100% - 2.5rem);max-width:1100px;padding:0}

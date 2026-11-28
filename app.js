@@ -68,6 +68,7 @@
     const maps = make('a', 'button button-outline'); maps.append(icon('pin'), document.createTextNode('Lihat lokasi'));
     maps.href = safeExternalUrl(event.mapsUrl) || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(event.venue + ', ' + event.address);
     maps.target = '_blank'; maps.rel = 'noopener noreferrer'; card.append(maps); $('#events-grid').append(card);
+    maps.addEventListener('click', () => window.invitationBackend?.track('maps'));
   });
   c.cohosts.forEach(host => {
     const hostNode = make('div', 'cohost'); hostNode.append(make('p', 'cohost-name', host.name), make('p', 'cohost-details', [host.relation, host.city].filter(Boolean).join(' · '))); $('#cohosts-list').append(hostNode);
@@ -106,6 +107,7 @@
   const icsEscape = value => String(value).replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(',', '\\,').replaceAll(';', '\\;');
   const icsTime = value => date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   $('#save-calendar').addEventListener('click', () => {
+    window.invitationBackend?.track('calendar');
     const first = c.events[0];
     const begin = first.date + 'T' + first.start + ':00+07:00';
     const finish = first.date + 'T' + (first.end || '11:00') + ':00+07:00';
@@ -122,22 +124,67 @@
   audio.addEventListener('play', syncMusic); audio.addEventListener('pause', syncMusic);
   musicButton.addEventListener('click', async () => { if (audio.paused) { try { await audio.play(); toast(c.music.title + ' · ' + c.music.artist); } catch { toast('Musik belum bisa diputar. Silakan coba lagi.'); } } else audio.pause(); });
 
-  const storageKey = 'batak-nauli-rsvp:' + c.couple + ':' + c.date;
-  function showSavedWish(wish) {
+  const backend = window.invitationBackend;
+  let backendState = { mode: backend?.configured() ? 'loading' : 'offline' };
+  const storageKey = 'batak-nauli-rsvp:' + c.couple + ':' + c.date + ':' + (new URLSearchParams(location.search).get('guest') || 'general');
+  function showSavedWish(wish, online = false) {
     $('#personal-wish').hidden = false; $('#saved-wish-name').textContent = wish.name; $('#saved-wish-message').textContent = wish.message; $('#saved-wish-status').textContent = wish.attendance;
+    if (online && wish.attendance === 'Hadir') $('#saved-wish-status').textContent += ' · ' + wish.partySize + ' orang';
+    $('#saved-wish-note').textContent = online ? 'Konfirmasi sudah diterima pengantin. Anda dapat memperbaruinya melalui formulir di atas.' : 'Tersimpan di perangkat ini. Kirim melalui WhatsApp agar diterima pengantin.';
   }
-  try { const saved = JSON.parse(localStorage.getItem(storageKey)); if (saved && typeof saved.name === 'string' && typeof saved.message === 'string' && typeof saved.attendance === 'string') { showSavedWish(saved); if (!guest) $('#rsvp-name').value = saved.name; } } catch { /* Undangan tetap bekerja ketika penyimpanan browser dinonaktifkan. */ }
-  $('#rsvp-form').addEventListener('submit', event => {
+  function syncPartySize() {
+    const active = backendState.mode === 'guest' && $('#rsvp-attendance').value === 'Hadir';
+    $('#party-size-field').hidden = !active;
+    $('#rsvp-party-size').disabled = !active; $('#rsvp-party-size').required = active;
+  }
+  $('#rsvp-attendance').addEventListener('change', syncPartySize);
+  if (backendState.mode === 'loading') { $('#rsvp-submit').disabled = true; $('#rsvp-mode-note').textContent = 'Memuat undangan personal Anda…'; }
+  if (backend) backend.ready.then(state => {
+    backendState = state; $('#rsvp-submit').disabled = false;
+    if (state.mode === 'guest') {
+      $('#guest-name').textContent = state.guest.name; $('#rsvp-name').value = state.guest.name;
+      $('#rsvp-party-size').max = state.guest.quota; $('#quota-note').textContent = 'Undangan ini berlaku untuk maksimal ' + state.guest.quota + ' orang.';
+      $('#rsvp-submit-label').textContent = 'Kirim konfirmasi'; $('#rsvp-mode-note').textContent = 'Konfirmasi disimpan dan hanya dapat dilihat oleh pengantin.';
+      if (state.guest.rsvp) { const saved = state.guest.rsvp; $('#rsvp-name').value = saved.name; $('#rsvp-message').value = saved.message; $('#rsvp-attendance').value = saved.attendance; $('#rsvp-party-size').value = saved.partySize || 1; showSavedWish(saved, true); }
+      $('#analytics-note').hidden = !window.BACKEND_CONFIG?.analyticsEnabled; syncPartySize();
+    } else if (state.mode === 'error') {
+      $('#rsvp-mode-note').textContent = 'Undangan personal belum berhasil dimuat. Muat ulang halaman untuk mencoba kembali.';
+      $('#rsvp-submit').disabled = true;
+    } else if (state.mode === 'invalid') {
+      $('#rsvp-mode-note').textContent = 'Tautan personal tidak aktif atau tidak ditemukan. Hubungi pengantin untuk tautan terbaru, atau sampaikan ucapan melalui WhatsApp.';
+      $('#rsvp-submit-label').textContent = 'Siapkan pesan WhatsApp';
+    } else if (state.mode === 'general') {
+      $('#rsvp-mode-note').textContent = 'Gunakan tautan personal dari pengantin untuk menyimpan RSVP, atau sampaikan ucapan melalui WhatsApp.';
+      $('#rsvp-submit-label').textContent = 'Siapkan pesan WhatsApp';
+    }
+  });
+  if (backendState.mode === 'offline') {
+    try { const saved = JSON.parse(localStorage.getItem(storageKey)); if (saved && typeof saved.name === 'string' && typeof saved.message === 'string' && typeof saved.attendance === 'string') { showSavedWish(saved); if (!guest) $('#rsvp-name').value = saved.name; } } catch { /* Penyimpanan browser bersifat opsional. */ }
+  }
+  $('#rsvp-form').addEventListener('submit', async event => {
     event.preventDefault();
+    if ($('#rsvp-submit').disabled) return;
     const name = $('#rsvp-name').value.trim(); const message = $('#rsvp-message').value.trim(); const attendance = $('#rsvp-attendance').value;
-    if (name.length < 2 || message.length < 5 || !attendance) { toast('Lengkapi nama, ucapan, dan konfirmasi kehadiran Anda.'); return; }
-    const wish = { name, message, attendance };
-    try { localStorage.setItem(storageKey, JSON.stringify(wish)); } catch { /* Penyimpanan opsional. */ }
-    showSavedWish(wish);
-    const text = 'Halo ' + c.couple + ',\n\nSaya ' + name + '.\nKonfirmasi kehadiran: ' + attendance + '.\n\n' + message + '\n\nTerima kasih atas undangannya.';
+    if (name.length < 2 || name.length > 100 || message.length > 1000 || !['Hadir', 'Tidak hadir', 'Belum pasti'].includes(attendance)) { toast('Lengkapi nama dan konfirmasi kehadiran Anda.'); return; }
+    const online = backendState.mode === 'guest';
+    const wish = { name, message, attendance, partySize: online && attendance === 'Hadir' ? Number($('#rsvp-party-size').value) : 0 };
+    $('#rsvp-error').textContent = ''; $('#rsvp-submit').disabled = true;
+    try {
+      if (online) {
+        if (attendance === 'Hadir' && (!Number.isInteger(wish.partySize) || wish.partySize < 1 || wish.partySize > backendState.guest.quota)) throw new Error('Jumlah hadir melebihi kuota undangan.');
+        const result = await backend.submit(wish);
+        if (result?.saved !== true) throw new Error('Konfirmasi belum tersimpan. Silakan coba kembali.');
+      } else {
+        try { localStorage.setItem(storageKey, JSON.stringify(wish)); } catch { /* Penyimpanan opsional. */ }
+      }
+      showSavedWish(wish, online);
+    } catch (error) { $('#rsvp-error').textContent = 'Konfirmasi belum tersimpan. ' + error.message; return; }
+    finally { $('#rsvp-submit').disabled = false; }
+    const text = 'Halo ' + c.couple + ',\n\nSaya ' + name + '.\nKonfirmasi kehadiran: ' + attendance + '.' + (online && attendance === 'Hadir' ? '\nJumlah hadir: ' + wish.partySize + ' orang.' : '') + '\n\n' + message + '\n\nTerima kasih atas undangannya.';
     $('#whatsapp-link').href = 'https://wa.me/' + c.whatsapp.replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
     $('#rsvp-result-text').textContent = 'Dari ' + name + ' · ' + attendance + '\n\n“' + message + '”';
-    $('#rsvp-delivery-note').textContent = c.whatsapp ? 'Lanjutkan ke WhatsApp untuk menyampaikan ucapan kepada pengantin.' : 'Lanjutkan ke WhatsApp, lalu pilih kontak pengantin untuk mengirim ucapan Anda.';
+    $('#rsvp-result-title').textContent = online ? 'Konfirmasi sudah diterima' : 'Ucapan Anda sudah siap';
+    $('#rsvp-delivery-note').textContent = online ? 'Terima kasih! Anda juga dapat menyampaikan ucapan melalui WhatsApp.' : c.whatsapp ? 'Lanjutkan ke WhatsApp untuk menyampaikan ucapan kepada pengantin.' : 'Lanjutkan ke WhatsApp, lalu pilih kontak pengantin untuk mengirim ucapan Anda.';
     $('#rsvp-form').hidden = true; $('#rsvp-result').hidden = false; $('#whatsapp-link').focus({preventScroll:true});
   });
   $('#edit-rsvp').addEventListener('click', () => { $('#rsvp-result').hidden = true; $('#rsvp-form').hidden = false; $('#rsvp-message').focus({preventScroll:true}); });
@@ -159,6 +206,7 @@
   $$('#home,#groom,#bride,#story,#events,#gallery,#rsvp,#closing').forEach(node => navObserver.observe(node));
 
   $('#open-invitation').addEventListener('click', () => {
+    backend?.track('open');
     const button = $('#open-invitation'); button.disabled = true;
     $('#invitation').hidden = false;
     document.body.classList.add('is-open');
