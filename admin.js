@@ -11,7 +11,7 @@
   const number = value => new Intl.NumberFormat('id-ID').format(value || 0);
   const formatTime = value => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value));
   function notify(text) { $('#admin-toast').textContent = text; $('#admin-toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#admin-toast').classList.remove('visible'), 4000); }
-  function linkFor(guest) { const url = new URL('./', location.href); url.search = ''; url.hash = ''; url.searchParams.set('guest', guest.slug || guest.token); return url.href; }
+  function linkFor(guest) { const url = new URL('./', document.baseURI); url.search = ''; url.hash = ''; url.searchParams.set('guest', guest.slug || guest.token); return url.href; }
   async function assertAdmin() {
     const { data, error } = await client.rpc('is_invitation_admin');
     if (error?.code === 'PGRST202') throw new Error('Fungsi pemeriksaan admin belum tersedia di Supabase. Jalankan migrasi database sesuai docs/SETUP-SUPABASE.md pada proyek yang terhubung.');

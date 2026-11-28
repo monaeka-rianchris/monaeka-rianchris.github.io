@@ -1,34 +1,12 @@
 <!doctype html>
 <html lang="id">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#150608">
-  <title>Kelola Undangan — Monaeka &amp; Rian</title>
-  <link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="admin.css">
-  <script src="assets/vendor/supabase-2.119.2.js" defer></script><script src="backend-config.js" defer></script><script src="admin.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="refresh" content="0;url=./admin/">
+  <title>Dashboard admin</title>
+  <script>location.replace(new URL('./admin/' + location.search + location.hash, location.href).href);</script>
 </head>
-<body>
-  <header class="admin-header"><a class="brand" href="./"><span class="monogram">M <i>&amp;</i> R</span><span>Monaeka &amp; Rian<small>Kelola undangan</small></span></a><div class="header-actions"><a href="./" class="quiet-link">Lihat undangan</a><button id="logout" class="button secondary" hidden>Keluar</button></div></header>
-  <main>
-    <section class="login-panel panel" id="login-panel" aria-labelledby="login-title"><p class="eyebrow">Ruang pengantin</p><h1 id="login-title">Selamat datang.</h1><p>Kelola tamu dan sambut hari bahagia Anda.</p>
-      <div class="notice" id="setup-notice" hidden>Penyimpanan belum dihubungkan. Ikuti <a href="docs/SETUP-SUPABASE.md">panduan aktivasi Supabase</a>, lalu isi <code>backend-config.js</code>.</div>
-      <form id="login-form" method="post"><label for="email">Email admin</label><input id="email" type="email" autocomplete="username" required placeholder="Email akun Supabase Auth Anda"><label for="password">Kata sandi</label><input id="password" type="password" autocomplete="current-password" required minlength="6"><button class="button primary" id="login-submit" type="submit" disabled>Masuk ke dashboard</button></form>
-      <p class="message error" id="login-error" role="alert"></p><p class="helper">Akses hanya untuk akun yang telah didaftarkan sebagai admin undangan.</p>
-    </section>
-
-    <div id="dashboard" hidden>
-      <div class="page-heading"><div><p class="eyebrow">Sabtu, 23 Januari 2027 · Batam</p><h1>Setiap tamu, berarti.</h1><p>Daftar undangan, kabar kehadiran, dan cerita di balik kunjungan.</p></div><button class="button secondary" id="refresh">Perbarui data</button></div>
-      <p id="dashboard-error" class="message error" role="alert"></p><p id="updated-at" class="helper"></p>
-      <section class="metrics" aria-label="Rekap undangan"><article><span>Undangan aktif</span><strong id="metric-guests">0</strong><small id="metric-quota">0 orang diundang</small></article><article><span>Konfirmasi hadir</span><strong id="metric-yes">0</strong><small id="metric-people">0 orang akan hadir</small></article><article><span>Belum merespons</span><strong id="metric-pending">0</strong><small id="metric-maybe">0 belum pasti</small></article><article><span>Undangan dibuka</span><strong id="metric-opened">0</strong><small id="metric-no">0 tidak hadir</small></article></section>
-
-      <section class="panel guest-editor" aria-labelledby="editor-title"><div class="panel-heading"><div><p class="eyebrow">Daftar penerima</p><h2 id="editor-title">Tambahkan tamu</h2></div><button class="quiet-button" id="cancel-edit" hidden>Batal mengubah</button></div><form id="guest-form" method="post"><input type="hidden" id="guest-id"><div class="form-grid"><div><label for="guest-name">Nama penerima</label><input id="guest-name" required minlength="2" maxlength="100" placeholder="Bapak / Ibu / Keluarga"></div><div><label for="guest-group">Kelompok</label><input id="guest-group" maxlength="80" placeholder="Keluarga, teman, rekan kerja…"></div><div><label for="guest-quota">Kuota orang</label><input id="guest-quota" type="number" min="1" max="20" value="1" required></div></div><div class="form-footer"><label class="checkbox-label"><input type="checkbox" id="guest-active" checked>Tautan undangan aktif</label><button class="button primary" type="submit" id="save-guest">Simpan tamu</button></div><p class="helper">Menonaktifkan tamu akan mencabut akses tautan personalnya. RSVP sebelumnya tetap tersimpan.</p><p class="message error" id="guest-error" role="alert"></p></form></section>
-
-      <section class="panel" aria-labelledby="guest-list-title"><div class="panel-heading"><div><p class="eyebrow">Satu tempat untuk semuanya</p><h2 id="guest-list-title">Tamu &amp; konfirmasi</h2></div><button class="button secondary" id="export">Ekspor CSV</button></div><div class="filters"><label class="search-label">Cari tamu<input id="search" type="search" placeholder="Cari nama atau kelompok…"></label><label>Kelompok<select id="filter-group"><option value="">Semua kelompok</option></select></label><label>Konfirmasi<select id="filter-status"><option value="">Semua konfirmasi</option><option value="Hadir">Hadir</option><option value="Tidak hadir">Tidak hadir</option><option value="Belum pasti">Belum pasti</option><option value="pending">Belum merespons</option></select></label><label>Status tautan<select id="filter-active"><option value="active">Aktif</option><option value="all">Semua</option><option value="inactive">Nonaktif</option></select></label></div><p class="helper" id="guest-count"></p><div class="table-scroll"><table><thead><tr><th scope="col">Penerima</th><th scope="col">Kuota</th><th scope="col">Konfirmasi</th><th scope="col">Ucapan</th><th scope="col">Tautan &amp; tindakan</th></tr></thead><tbody id="guest-rows"></tbody></table></div><p class="empty-state" id="empty-state" hidden>Belum ada tamu yang cocok. Tambahkan penerima pertama atau ubah pencarian Anda.</p></section>
-
-      <section class="panel analytics-panel" aria-labelledby="analytics-title"><div class="panel-heading"><div><p class="eyebrow">Perjalanan undangan</p><h2 id="analytics-title">Kunjungan &amp; interaksi</h2></div></div><div class="analytics-metrics"><div><strong id="analytics-visits">0</strong><span>Kunjungan tautan</span></div><div><strong id="analytics-visitors">0</strong><span>Perangkat unik (perkiraan)</span></div><div><strong id="analytics-maps">0</strong><span>Klik lokasi</span></div><div><strong id="analytics-calendar">0</strong><span>Simpan kalender</span></div></div><h3>Kunjungan 14 hari terakhir</h3><div id="daily-chart" class="daily-chart" aria-label="Kunjungan per hari"></div><p class="helper">Statistik mencakup tautan personal yang valid. Satu jenis interaksi dihitung sekali per sesi dan tautan. Perangkat unik diperkirakan dari ID acak browser, bukan identitas orang. Pengunjung dengan Do Not Track tidak dihitung. Jam laporan mengikuti WIB.</p></section>
-    </div>
-  </main>
-  <footer class="admin-footer">Dengan kasih, Monaeka &amp; Rian <span>23.01.2027</span></footer>
-  <p id="admin-toast" class="toast" role="status"></p>
-  <dialog id="link-dialog" aria-labelledby="link-title"><h2 id="link-title">Tautan undangan</h2><p>Salin tautan ini dan bagikan hanya kepada penerimanya.</p><label for="link-value">Tautan personal</label><input id="link-value" readonly><button class="button primary" id="close-link">Tutup</button></dialog>
-</body>
+<body><p>Membuka <a href="./admin/">dashboard admin</a>...</p></body>
 </html>

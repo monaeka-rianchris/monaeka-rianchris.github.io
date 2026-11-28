@@ -54,7 +54,7 @@ Commit dan push konfigurasi publik agar GitHub Pages dapat memakai backend. Fron
 
 ## 5. Kelola tamu
 
-Buka `https://monaeka-rianchris.github.io/admin.html` dan login menggunakan akun admin tadi. Tambahkan nama penerima, kelompok, dan kuota 1–20 orang. Salin tautan personal:
+Buka `https://monaeka-rianchris.github.io/admin/` dan login menggunakan akun admin tadi. Tambahkan nama penerima, kelompok, dan kuota 1–20 orang. Salin tautan personal:
 
 ```text
 https://monaeka-rianchris.github.io/?guest=bapak-budi

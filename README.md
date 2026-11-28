@@ -10,7 +10,7 @@ File website berada langsung di root repository. Di **Settings → Pages**, pili
 
 Alamat website setelah GitHub Pages aktif: https://monaeka-rianchris.github.io/
 
-Dashboard: `https://monaeka-rianchris.github.io/admin.html`.
+Dashboard: `https://monaeka-rianchris.github.io/admin/`.
 
 Undangan personal dibuat melalui dashboard dengan nama penerima, misalnya `?guest=bapak-budi`. Nama yang sama mendapat akhiran `-2`, `-3`, dan seterusnya. Tautan tetap sama jika nama diperbaiki, dan tautan token acak lama tetap berfungsi. Terapkan migrasi `202611280002_guest_name_links.sql` untuk mengaktifkannya pada database yang sudah ada. Tautan lama `?to=Nama%20Tamu` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat menyimpan RSVP ke database.
 
