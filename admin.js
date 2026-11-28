@@ -5,13 +5,47 @@
   function configured() { try { const key = config.publishableKey || ''; return new URL(config.supabaseUrl).protocol === 'https:' && (key.startsWith('sb_publishable_') || (key.startsWith('ey') && JSON.parse(atob(key.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).role === 'anon')); } catch { return false; } }
   const client = configured() && window.supabase
     ? window.supabase.createClient(config.supabaseUrl, config.publishableKey, { auth: { storage: sessionStorage, storageKey: 'invitation-admin', detectSessionInUrl: false } }) : null;
-  let guests = [], analytics = { totals: {}, daily: [] }, currentUser = null, toastTimer, loadSequence = 0;
+  let guests = [], analytics = { totals: {}, daily: [] }, currentUser = null, toastTimer, loadSequence = 0, activeTab = 'guests';
   const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
   const response = guest => Array.isArray(guest.invitation_rsvps) ? guest.invitation_rsvps[0] : guest.invitation_rsvps;
   const number = value => new Intl.NumberFormat('id-ID').format(value || 0);
   const formatTime = value => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value));
   function notify(text) { $('#admin-toast').textContent = text; $('#admin-toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#admin-toast').classList.remove('visible'), 4000); }
   function linkFor(guest) { const url = new URL('./', document.baseURI); url.search = ''; url.hash = ''; url.searchParams.set('guest', guest.slug || guest.token); return url.href; }
+  function whatsappFor(guest) {
+    const invitation = window.INVITATION || {};
+    const dateFormat = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const schedule = (invitation.events || []).map(event => [
+      event.title,
+      dateFormat.format(new Date(event.date + 'T12:00:00+07:00')),
+      event.start.replace(':', '.') + (event.end ? '–' + event.end.replace(':', '.') : '') + ' WIB',
+      [event.venue, event.address].filter(Boolean).join(', ')
+    ].join('\n')).join('\n\n');
+    const text = ['Yth. ' + guest.name, 'Salam sejahtera,', invitation.greeting || 'Dengan penuh sukacita, kami mengundang Anda untuk menghadiri pernikahan kami.', invitation.couple || 'Monaeka & Rian', schedule,
+      'Undangan lengkap dan konfirmasi kehadiran:\n' + linkFor(guest),
+      'Mohon berkenan mengisi RSVP dan ucapan melalui tautan tersebut.',
+      'Merupakan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu. Terima kasih.', invitation.couple || 'Monaeka & Rian'
+    ].filter(Boolean).join('\n\n');
+    const url = new URL('https://wa.me/'); url.searchParams.set('text', text); return url.href;
+  }
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selectTab(value) {
+    activeTab = value;
+    for (const tab of tabs) {
+      const selected = tab.dataset.tab === value;
+      tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
+      $('#' + tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+    $('#guest-controls').hidden = value === 'stats'; $('#export').hidden = value === 'stats';
+    $('#empty-state').hidden = value === 'stats' || filteredGuests().length !== 0;
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+    tab.addEventListener('keydown', event => {
+      const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+      if (next < 0) return; event.preventDefault(); selectTab(tabs[next].dataset.tab); tabs[next].focus();
+    });
+  });
   async function assertAdmin() {
     const { data, error } = await client.rpc('is_invitation_admin');
     if (error?.code === 'PGRST202') throw new Error('Fungsi pemeriksaan admin belum tersedia di Supabase. Jalankan migrasi database sesuai docs/SETUP-SUPABASE.md pada proyek yang terhubung.');
@@ -20,8 +54,10 @@
   }
   function clearDashboard() {
     loadSequence++; guests = []; analytics = { totals: {}, daily: [] }; currentUser = null;
-    $('#guest-rows').replaceChildren(); $('#daily-chart').replaceChildren(); $('#dashboard').hidden = true; $('#login-panel').hidden = false; $('#logout').hidden = true;
-    $('#guest-form').reset(); $('#guest-id').value = ''; $('#editor-title').textContent = 'Tambahkan tamu'; $('#cancel-edit').hidden = true; $('#link-value').value = '';
+    $('#guest-rows').replaceChildren(); $('#rsvp-rows').replaceChildren(); $('#daily-chart').replaceChildren(); $('#dashboard').hidden = true; $('#login-panel').hidden = false; $('#logout').hidden = true;
+    resetEditor(); $('#link-value').value = ''; $('#updated-at').textContent = '';
+    for (const id of ['search', 'filter-group', 'filter-status']) $('#' + id).value = '';
+    $('#filter-active').value = 'active'; selectTab('guests');
     if ($('#link-dialog').open) $('#link-dialog').close();
     for (const el of document.querySelectorAll('[id^="metric-"],[id^="analytics-"]')) el.textContent = '0';
   }
@@ -39,7 +75,7 @@
       if (error) throw error;
       if (sequence !== loadSequence || !currentUser) return;
       guests = all; analytics = data; renderMetrics(); renderGroups(); renderRows(); renderAnalytics();
-      $('#updated-at').textContent = 'Terakhir diperbarui ' + formatTime(new Date()) + ' WIB';
+      $('#updated-at').textContent = 'Diperbarui ' + formatTime(new Date()) + ' WIB';
     } catch (error) { if (sequence === loadSequence) $('#dashboard-error').textContent = 'Data belum berhasil diperbarui. ' + error.message; }
     finally { if (sequence === loadSequence) $('#refresh').disabled = false; }
   }
@@ -65,13 +101,16 @@
       && (!status || (status === 'pending' ? !response(g) : response(g)?.attendance === status)) && (active === 'all' || g.active === (active === 'active')));
   }
   function actionButton(text, handler) { const button = node('button', '', text); button.type = 'button'; button.addEventListener('click', handler); return button; }
+  function actionLink(text, href, label, className = '') {
+    const link = node('a', className, text); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.setAttribute('aria-label', label); return link;
+  }
   async function copyLink(g) {
     const value = linkFor(g);
     try { await navigator.clipboard.writeText(value); notify('Tautan untuk ' + g.name + ' disalin.'); }
     catch { $('#link-value').value = value; $('#link-dialog').showModal(); $('#link-value').select(); }
   }
   function renderRows() {
-    const list = filteredGuests(); $('#guest-rows').replaceChildren(); $('#empty-state').hidden = list.length !== 0;
+    const list = filteredGuests(); $('#guest-rows').replaceChildren(); $('#rsvp-rows').replaceChildren(); $('#empty-state').hidden = activeTab === 'stats' || list.length !== 0;
     $('#guest-count').textContent = number(list.length) + ' dari ' + number(guests.length) + ' penerima';
     list.forEach(g => {
       const r = response(g); const row = node('tr');
@@ -79,19 +118,26 @@
       if (!g.active) name.append(node('span', 'row-meta', 'Tautan nonaktif'));
       if (g.sent_at) name.append(node('span', 'row-meta', 'Ditandai terkirim · ' + formatTime(g.sent_at)));
       const status = node('td'); status.append(node('span', 'badge ' + (r?.attendance === 'Hadir' ? 'yes' : r?.attendance === 'Tidak hadir' ? 'no' : ''), r?.attendance || 'Belum merespons'));
-      if (r) { status.append(node('span', 'row-meta', r.attendance === 'Hadir' ? r.party_size + ' orang hadir' : '0 orang hadir'), node('span', 'row-meta', formatTime(r.updated_at))); }
+      if (r?.attendance === 'Hadir') status.append(node('span', 'row-meta', r.party_size + ' orang hadir'));
       const message = node('td', '', r?.message || '—'); if (r?.name && r.name !== g.name) message.append(node('span', 'row-meta', 'Dari: ' + r.name));
-      const actions = node('div', 'actions'); actions.append(actionButton('Salin tautan', () => copyLink(g)), actionButton('Ubah', () => editGuest(g)), actionButton(g.sent_at ? 'Batalkan tanda kirim' : 'Tandai terkirim', async () => {
+      const actions = node('div', 'actions');
+      actions.append(actionLink('Preview', linkFor(g), 'Preview undangan ' + g.name + ' (tab baru)'), actionButton('Salin', () => copyLink(g)));
+      if (g.active) actions.append(actionLink('Kirim WA', whatsappFor(g), 'Siapkan undangan WhatsApp untuk ' + g.name, 'whatsapp-action'));
+      else { const disabled = actionButton('Kirim WA', () => {}); disabled.disabled = true; disabled.title = 'Aktifkan tautan untuk mengirim undangan'; actions.append(disabled); }
+      actions.append(actionButton('Ubah', () => editGuest(g)));
+      const sentButton = actionButton(g.sent_at ? 'Batal terkirim' : 'Tandai terkirim', async () => {
         try { const { error } = await client.from('invitation_guests').update({ sent_at: g.sent_at ? null : new Date().toISOString() }).eq('id', g.id).select('id').single(); if (error) throw error; await loadData(); } catch (error) { notify('Belum tersimpan: ' + error.message); }
-      }));
-      const actionCell = node('td'); actionCell.append(actions); row.append(name, node('td', '', String(g.quota)), status, message, actionCell); $('#guest-rows').append(row);
+      });
+      sentButton.className = 'muted-action'; actions.append(sentButton);
+      const actionCell = node('td'); actionCell.append(actions); row.append(name, node('td', '', String(g.quota)), status, actionCell); $('#guest-rows').append(row);
+      const replyRow = node('tr'); replyRow.append(name.cloneNode(true), status.cloneNode(true), message, node('td', '', r?.updated_at ? formatTime(r.updated_at) : '—')); $('#rsvp-rows').append(replyRow);
     });
   }
   function editGuest(g) {
     $('#guest-id').value = g.id; $('#guest-name').value = g.name; $('#guest-group').value = g.group_name; $('#guest-quota').value = g.quota; $('#guest-active').checked = g.active;
-    $('#editor-title').textContent = 'Ubah penerima'; $('#cancel-edit').hidden = false; $('#guest-error').textContent = ''; $('.guest-editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#guest-name').focus({ preventScroll: true });
+    $('#editor-title').textContent = 'Ubah tamu'; $('#cancel-edit').hidden = false; $('#guest-error').textContent = ''; $('#guest-dialog').showModal(); $('#guest-name').focus({ preventScroll: true });
   }
-  function resetEditor() { $('#guest-form').reset(); $('#guest-id').value = ''; $('#cancel-edit').hidden = true; $('#editor-title').textContent = 'Tambahkan tamu'; $('#guest-error').textContent = ''; }
+  function resetEditor() { $('#guest-form').reset(); $('#guest-id').value = ''; $('#cancel-edit').hidden = true; $('#editor-title').textContent = 'Tambah tamu'; $('#guest-error').textContent = ''; if ($('#guest-dialog').open) $('#guest-dialog').close(); }
   function renderAnalytics() {
     for (const key of ['visits', 'visitors', 'maps', 'calendar']) $('#analytics-' + key).textContent = number(analytics.totals[key]);
     const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -118,7 +164,8 @@
       resetEditor(); await loadData(); notify(id ? 'Data penerima diperbarui.' : 'Tamu ditambahkan. Tautan personal sudah tersedia.');
     } catch (error) { $('#guest-error').textContent = error.message; } finally { $('#save-guest').disabled = false; }
   });
-  $('#cancel-edit').addEventListener('click', resetEditor); $('#refresh').addEventListener('click', loadData);
+  $('#add-guest').addEventListener('click', () => { resetEditor(); $('#guest-dialog').showModal(); $('#guest-name').focus(); });
+  $('#close-editor').addEventListener('click', resetEditor); $('#cancel-edit').addEventListener('click', resetEditor); $('#refresh').addEventListener('click', loadData);
   for (const id of ['search', 'filter-group', 'filter-status', 'filter-active']) $('#' + id).addEventListener(id === 'search' ? 'input' : 'change', renderRows);
   $('#close-link').addEventListener('click', () => $('#link-dialog').close());
   async function enter(session) { await assertAdmin(); currentUser = session.user.id; $('#login-panel').hidden = true; $('#dashboard').hidden = false; $('#logout').hidden = false; $('#password').value = ''; await loadData(); }

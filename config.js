@@ -52,11 +52,8 @@ window.INVITATION = {
   gift: {
     mandiri: { accountNumber: "1810001444414", accountName: "Monaeka Sitinjak" }, // Bank Mandiri
     bank: { accountNumber: "114801014510505", accountName: "Rian Chris Sesario Sinaga" }, // Bank BRI
-    delivery: { recipient: "Rian", address: "Bukit Berbunga Blok C3 No. 6\nKec. Sei Beduk, Kota Batam" },
+    delivery: { recipient: "Boston", address: "Bukit Berbunga Blok C3 No. 6\nKec. Sei Beduk, Kota Batam" },
   },
-  // Kosongkan untuk menampilkan pilihan kontak WhatsApp. Isi nomor pengantin
-  // dengan format internasional, misalnya 62812xxxxxxxx (tanpa tanda +).
-  whatsapp: "",
   music: { file: "assets/music.mp3", title: "Sasada Ho", artist: "Rany Dorman", autoplay: true },
   closing: "Kehadiran dan doa restu Bapak / Ibu / Saudara/i merupakan suatu kehormatan dan kebahagiaan bagi kami.",
   salutation: "Mauliate Godang — Horas!",

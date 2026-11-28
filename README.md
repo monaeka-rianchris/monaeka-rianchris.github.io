@@ -12,7 +12,7 @@ Alamat website setelah GitHub Pages aktif: https://monaeka-rianchris.github.io/
 
 Dashboard: `https://monaeka-rianchris.github.io/admin/`.
 
-Undangan personal dibuat melalui dashboard dengan nama penerima, misalnya `?guest=bapak-budi`. Nama yang sama mendapat akhiran `-2`, `-3`, dan seterusnya. Tautan tetap sama jika nama diperbaiki, dan tautan token acak lama tetap berfungsi. Terapkan migrasi `202611280002_guest_name_links.sql` untuk mengaktifkannya pada database yang sudah ada. Tautan lama `?to=Nama%20Tamu` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat menyimpan RSVP ke database.
+Undangan personal dibuat melalui dashboard dengan nama penerima, misalnya `?guest=bapak-budi`. Nama yang sama mendapat akhiran `-2`, `-3`, dan seterusnya. Tautan tetap sama jika nama diperbaiki, dan tautan token acak lama tetap berfungsi. Terapkan migrasi `202611280002_guest_name_links.sql` untuk mengaktifkannya pada database yang sudah ada. Tautan lama `?to=Nama%20Tamu` hanya menampilkan nama; gunakan tautan personal dari dashboard agar tamu dapat menyimpan RSVP dan ucapan ke database.
 
 ## Menjalankan secara lokal
 
@@ -28,7 +28,7 @@ Lalu buka http://localhost:8080.
 
 Edit `config.js` untuk mengganti nama pasangan, tanggal, foto, orang tua, acara, kisah cinta, galeri, dan musik. Jadwal saat ini adalah **Sabtu, 23 Januari 2027**: pemberkatan pukul **09.00–11.00 WIB** di Gereja GPdI Shalom Batam, Jl. Bida Ayu Pintu 1, Kec. Sei Beduk, Kota Batam; acara adat pukul **12.00–17.00 WIB** di Gedung Serbaguna Lt. 4 Bida Ayu Trade Center, Kec. Sei Beduk, Kota Batam. Hitungan mundur berhenti di nol ketika tanggal tersebut sudah berlalu. Kisah cinta sudah menggunakan cerita pasangan; foto masih menggunakan data contoh dari referensi dan dapat diganti.
 
-Isi `whatsapp` dengan nomor pengantin berformat internasional, misalnya format `62812xxxxxxxx`, tanpa tanda `+`. Jika kosong, pengunjung memilih kontak tujuan di WhatsApp.
+RSVP dan ucapan disimpan langsung ke database. Login ke `/admin/`, lalu buka tab **RSVP & Ucapan**. Tekan **Perbarui data** untuk mengambil kiriman terbaru; data juga tersedia melalui **Ekspor CSV**. Tab **Tamu** menyediakan tambah/ubah tamu, **Preview** di tab baru, salin tautan, dan **Kirim WA**. Pesan WhatsApp otomatis memuat nama penerima, nama pasangan, jadwal dari `config.js`, dan tautan personal; pilih kontak dan kirim di WhatsApp. Penanda terkirim tetap diisi manual. Rekap kunjungan tersedia di tab **Statistik**.
 
 Bagian **Wedding Gift** berada sebelum RSVP. Isi `gift.mandiri.accountNumber` dan `gift.mandiri.accountName` untuk transfer Mandiri, `gift.bank.accountNumber` dan `gift.bank.accountName` untuk transfer BRI, serta `gift.delivery.recipient` dan `gift.delivery.address` untuk kirim kado, di `config.js`. Mandiri milik mempelai perempuan ditampilkan lebih dahulu, lalu BRI milik mempelai pria. Nomor rekening harus berupa teks dalam tanda kutip agar angka nol di awal tidak hilang. Tamu membuka pilihan melalui tombol **Klik di sini**, lalu dapat menyalin nomor rekening atau alamat. Selama data belum lengkap, informasi ditampilkan sebagai belum tersedia dan tombol salin terkait dinonaktifkan.
 
@@ -36,14 +36,14 @@ Bagian **Wedding Gift** berada sebelum RSVP. Isi `gift.mandiri.accountNumber` da
 
 - Sampul dengan slideshow dan animasi pembuka.
 - Tampilan responsif, profil mempelai, kisah cinta, dan rangkaian acara.
-- Hitungan mundur dan pilihan simpan acara ke Google Calendar / Outlook tanpa mengunduh file; file `.ics` tersedia untuk Apple Calendar dan aplikasi lain. Tamu dapat memilih Pemberkatan Nikah atau Acara Adat, dengan waktu dan lokasi mengikuti acara di `config.js`. Tautan membuka formulir acara yang perlu disimpan oleh tamu; aplikasi atau browser yang membukanya mengikuti pengaturan perangkat.
+- Hitungan mundur dan pilihan simpan acara ke Google Calendar tanpa mengunduh file; file `.ics` tersedia untuk Apple Calendar dan aplikasi lain. Tamu dapat memilih Pemberkatan Nikah atau Acara Adat, dengan waktu dan lokasi mengikuti acara di `config.js`. Tautan membuka formulir acara yang perlu disimpan oleh tamu; aplikasi atau browser yang membukanya mengikuti pengaturan perangkat.
 - Tautan lokasi Google Maps.
 - Galeri dengan lightbox, navigasi keyboard, dan penutupan Escape.
 - Musik lokal dengan kontrol putar/jeda.
 - RSVP tersimpan satu per undangan, dapat diperbarui, dan divalidasi terhadap kuota. Pesan sukses hanya tampil setelah backend mengonfirmasi penyimpanan.
 - Dashboard admin: tambah/ubah/nonaktifkan tamu, kelompok, kuota, tautan personal, penanda kirim manual, filter, rekap, serta ekspor CSV.
 - Analytics kunjungan tautan personal, membuka undangan, klik lokasi, dan kalender; tidak menyimpan IP/lokasi ke tabel aplikasi dan menghormati Do Not Track.
-- WhatsApp sebagai pilihan tambahan; ketika backend belum aktif, salinan ucapan hanya tersimpan di browser pengunjung.
+- RSVP dan ucapan dikirim langsung ke database, tanpa WhatsApp atau penyimpanan sementara di browser. Pengiriman hanya tersedia melalui tautan personal aktif ketika backend siap; jika penyimpanan gagal, formulir tetap terbuka untuk dicoba kembali.
 - Nama tamu dan ucapan diproses sebagai teks.
 - Dukungan `prefers-reduced-motion` dan label aksesibilitas.
 

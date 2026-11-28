@@ -1,6 +1,6 @@
 # Aktivasi backend undangan
 
-Kode sudah siap untuk GitHub Pages + Supabase. Database belum aktif sebelum langkah di bawah selesai. Selama `backend-config.js` kosong, undangan tetap menyiapkan RSVP melalui WhatsApp dan tidak mengklaim telah menyimpan ke server.
+Kode sudah siap untuk GitHub Pages + Supabase. Database belum aktif sebelum langkah di bawah selesai. Selama `backend-config.js` kosong, pengiriman RSVP dan ucapan dinonaktifkan. Pesan berhasil hanya muncul setelah data tersimpan di database.
 
 ## 1. Buat atau pilih proyek Supabase
 
@@ -64,7 +64,7 @@ Tautan dibuat otomatis dari nama penerima. Nama yang sama mendapat akhiran `-2`,
 
 Siapa pun yang mengetahui atau menebak tautan nama dapat melihat dan memperbarui RSVP penerima tersebut. Jangan menerbitkan daftar tautan ke tempat umum. Tautan bisa dicabut dengan menonaktifkan tamu. Penanda “terkirim” di dashboard diisi manual dan bukan bukti pengiriman/penerimaan WhatsApp.
 
-Tautan token acak lama tetap dapat menyimpan RSVP dan mengarah ke tamu yang sama. Tautan lama `?to=Nama` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat digunakan untuk menyimpan RSVP ke database.
+Tautan token acak lama tetap dapat menyimpan RSVP dan mengarah ke tamu yang sama. Tautan lama `?to=Nama` hanya menampilkan nama dan tidak dapat digunakan untuk menyimpan RSVP ke database. Bagikan tautan personal dari dashboard agar tamu dapat mengirim konfirmasi dan ucapan.
 
 ## Alur RSVP
 
@@ -73,7 +73,8 @@ Tautan token acak lama tetap dapat menyimpan RSVP dan mengarah ke tamu yang sama
 - Jumlah hadir harus sesuai kuota; “Tidak hadir” dan “Belum pasti” disimpan dengan jumlah nol.
 - Pesan sukses hanya muncul setelah backend mengonfirmasi penyimpanan. Gangguan jaringan menampilkan kegagalan dan mempertahankan formulir untuk mencoba kembali.
 - Tamu dapat melihat kembali konfirmasi terakhir melalui tautannya, termasuk di perangkat lain.
-- WhatsApp tetap tersedia sebagai pilihan setelah menyimpan, bukan syarat keberhasilan penyimpanan.
+- Konfirmasi dan ucapan dikirim langsung ke database, tanpa WhatsApp atau salinan RSVP di penyimpanan browser.
+- Pengantin dapat login ke `/admin/` dan membuka tab RSVP & Ucapan. Tekan Perbarui data untuk mengambil kiriman terbaru atau Ekspor CSV untuk mengunduhnya.
 
 ## Analytics dan privasi
 

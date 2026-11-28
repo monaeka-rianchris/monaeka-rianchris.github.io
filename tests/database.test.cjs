@@ -4,6 +4,64 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 
+test('RSVP form requires database confirmation and preserves input on failure', async t => {
+  const vm = require('node:vm');
+  const source = await fs.readFile(path.join(__dirname, '../app.js'), 'utf8');
+  const rsvpSource = source.slice(source.indexOf('  const backend = window.invitationBackend;'), source.indexOf('  const giftBanks = ['));
+  async function form(state, submit) {
+    const elements = new Map();
+    const $ = selector => {
+      if (!elements.has(selector)) elements.set(selector, {
+        value: '', textContent: '', hidden: ['#rsvp-result', '#personal-wish'].includes(selector), disabled: false,
+        listeners: {}, addEventListener(type, handler) { this.listeners[type] = handler; }, focus() {}
+      });
+      return elements.get(selector);
+    };
+    const context = { $, window: { invitationBackend: { configured: () => state.mode !== 'offline', ready: Promise.resolve(state), submit } }, toast() {} };
+    // RSVP must never fall back to browser-only storage.
+    Object.defineProperty(context, 'localStorage', { get() { throw new Error('Unexpected local RSVP storage'); } });
+    vm.runInNewContext(rsvpSource, context);
+    await Promise.resolve();
+    $('#rsvp-name').value = 'Bapak Budi'; $('#rsvp-message').value = 'Bahagia selalu';
+    $('#rsvp-attendance').value = 'Hadir'; $('#rsvp-party-size').value = '2';
+    return { $, send: () => $('#rsvp-form').listeners.submit({ preventDefault() {} }) };
+  }
+  const guest = { mode: 'guest', guest: { name: 'Bapak Budi', quota: 2 } };
+  await t.test('success appears only after database acknowledges the save', async () => {
+    let confirm, payload;
+    const pending = new Promise(resolve => { confirm = resolve; });
+    const { $, send } = await form(guest, wish => { payload = wish; return pending; });
+    const sending = send();
+    assert.equal($('#rsvp-submit').disabled, true);
+    assert.equal($('#rsvp-result').hidden, true);
+    assert.equal($('#personal-wish').hidden, true);
+    assert.equal(payload.message, 'Bahagia selalu'); assert.equal(payload.partySize, 2);
+    confirm({ saved: true }); await sending;
+    assert.equal($('#rsvp-result').hidden, false); assert.equal($('#rsvp-form').hidden, true);
+    assert.equal($('#saved-wish-message').textContent, 'Bahagia selalu');
+    await $('#edit-rsvp').listeners.click();
+    assert.equal($('#rsvp-form').hidden, false); assert.equal($('#rsvp-message').value, 'Bahagia selalu');
+  });
+  await t.test('network failure or missing acknowledgement keeps form available for retry', async () => {
+    for (const submit of [async () => { throw new Error('Jaringan terputus'); }, async () => ({ saved: false })]) {
+      const { $, send } = await form(guest, submit); await send();
+      assert.equal($('#rsvp-result').hidden, true); assert.equal($('#personal-wish').hidden, true);
+      assert.equal($('#rsvp-form').hidden, false); assert.equal($('#rsvp-submit').disabled, false);
+      assert.equal($('#rsvp-message').value, 'Bahagia selalu'); assert.match($('#rsvp-error').textContent, /belum tersimpan/);
+    }
+  });
+  await t.test('unavailable, missing and revoked invitations cannot submit', async () => {
+    for (const mode of ['offline', 'general', 'invalid', 'error']) {
+      let submissions = 0;
+      const { $, send } = await form({ mode }, async () => { submissions++; return { saved: true }; });
+      assert.equal($('#rsvp-submit').disabled, true);
+      // The handler also guards against a forced submit.
+      $('#rsvp-submit').disabled = false; await send();
+      assert.equal(submissions, 0); assert.equal($('#rsvp-result').hidden, true);
+    }
+  });
+});
+
 test('database invitation access, RSVP, quota and analytics', async t => {
   const db = new PGlite();
   const admin = '10000000-0000-4000-8000-000000000001';
@@ -72,6 +130,8 @@ test('database invitation access, RSVP, quota and analytics', async t => {
       await role('authenticated', admin); assert.equal(await scalar('select public.is_invitation_admin()'), true);
       const [generated] = await q("insert into public.invitation_guests(name) values('Generated Guest') returning token"); assert.match(generated.token, /^[a-f0-9]{64}$/);
       assert.equal((await q('select * from public.invitation_rsvps')).length, 1);
+      const [savedRsvp] = await q('select r.name, r.message, r.attendance, r.party_size from public.invitation_guests g join public.invitation_rsvps r on r.guest_id = g.id where g.id = $1', [g.id]);
+      assert.deepEqual(savedRsvp, { name: 'Pengujian', message: '<b>Bahagia selalu</b>', attendance: 'Hadir', party_size: 2 });
       assert.equal((await q('select * from public.invitation_guests')).length, 3);
     });
     await t.test('analytics deduplicates events and rejects unsupported kinds', async () => {
