@@ -11,8 +11,13 @@
   const number = value => new Intl.NumberFormat('id-ID').format(value || 0);
   const formatTime = value => new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value));
   function notify(text) { $('#admin-toast').textContent = text; $('#admin-toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#admin-toast').classList.remove('visible'), 4000); }
-  function linkFor(guest) { const url = new URL('./', location.href); url.search = ''; url.hash = ''; url.searchParams.set('guest', guest.token); return url.href; }
-  async function assertAdmin() { const { data, error } = await client.rpc('is_invitation_admin'); if (error || data !== true) throw new Error('Akun ini belum memiliki akses admin undangan.'); }
+  function linkFor(guest) { const url = new URL('./', location.href); url.search = ''; url.hash = ''; url.searchParams.set('guest', guest.slug || guest.token); return url.href; }
+  async function assertAdmin() {
+    const { data, error } = await client.rpc('is_invitation_admin');
+    if (error?.code === 'PGRST202') throw new Error('Fungsi pemeriksaan admin belum tersedia di Supabase. Jalankan migrasi database sesuai docs/SETUP-SUPABASE.md pada proyek yang terhubung.');
+    if (error) throw new Error('Pemeriksaan akses admin gagal. Coba lagi. Detail: ' + error.message);
+    if (data !== true) throw new Error('Akun ini belum memiliki akses admin undangan.');
+  }
   function clearDashboard() {
     loadSequence++; guests = []; analytics = { totals: {}, daily: [] }; currentUser = null;
     $('#guest-rows').replaceChildren(); $('#daily-chart').replaceChildren(); $('#dashboard').hidden = true; $('#login-panel').hidden = false; $('#logout').hidden = true;
@@ -99,7 +104,7 @@
   $('#export').addEventListener('click', () => {
     const lines = [['Nama', 'Kelompok', 'Kuota', 'Tautan aktif', 'Ditandai terkirim', 'Konfirmasi', 'Jumlah hadir', 'Ucapan', 'Waktu konfirmasi', 'Tautan personal']];
     filteredGuests().forEach(g => { const r = response(g); lines.push([g.name, g.group_name, g.quota, g.active ? 'Ya' : 'Tidak', g.sent_at || '', r?.attendance || 'Belum merespons', r?.party_size ?? '', r?.message || '', r?.updated_at || '', linkFor(g)]); });
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); const a = node('a'); a.href = url; a.download = 'tamu-rian-monaeka.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); notify('CSV berisi tamu sesuai filter saat ini.');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); const a = node('a'); a.href = url; a.download = 'tamu-monaeka-rian.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); notify('CSV berisi tamu sesuai filter saat ini.');
   });
   $('#guest-form').addEventListener('submit', async event => {
     event.preventDefault(); $('#save-guest').disabled = true; $('#guest-error').textContent = '';

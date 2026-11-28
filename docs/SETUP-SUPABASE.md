@@ -8,7 +8,12 @@ Buka https://supabase.com/dashboard dan buat proyek untuk undangan. Simpan passw
 
 ## 2. Terapkan migrasi
 
-Di SQL Editor, jalankan isi `supabase/migrations/202611280001_invitation_backend.sql` sekali. Migrasi membuat tabel tamu, RSVP, analytics, daftar admin, kebijakan RLS, dan fungsi API yang diperlukan. Migrasi ini tidak mengubah tabel aplikasi lain.
+Di SQL Editor, jalankan file berikut secara berurutan, masing-masing sekali:
+
+1. `supabase/migrations/202611280001_invitation_backend.sql` membuat tabel tamu, RSVP, analytics, daftar admin, kebijakan RLS, dan fungsi API.
+2. `supabase/migrations/202611280002_guest_name_links.sql` menambahkan tautan nama untuk tamu lama dan baru, serta mempertahankan tautan token lama.
+
+Jika migrasi pertama sudah diterapkan, jalankan hanya migrasi kedua. Migrasi ini tidak mengubah tabel aplikasi lain.
 
 ## 3. Buat admin
 
@@ -52,12 +57,14 @@ Commit dan push konfigurasi publik agar GitHub Pages dapat memakai backend. Fron
 Buka `https://monaeka-rianchris.github.io/admin.html` dan login menggunakan akun admin tadi. Tambahkan nama penerima, kelompok, dan kuota 1–20 orang. Salin tautan personal:
 
 ```text
-https://monaeka-rianchris.github.io/?guest=KODE_ACAK_64_KARAKTER
+https://monaeka-rianchris.github.io/?guest=bapak-budi
 ```
 
-Tautan bersifat rahasia untuk penerima: siapa pun yang memegangnya dapat melihat dan memperbarui RSVP milik penerima tersebut. Jangan menerbitkan daftar tautan ke tempat umum. Tautan bisa dicabut dengan menonaktifkan tamu. Penanda “terkirim” di dashboard diisi manual dan bukan bukti pengiriman/penerimaan WhatsApp.
+Tautan dibuat otomatis dari nama penerima. Nama yang sama mendapat akhiran `-2`, `-3`, dan seterusnya. Tautan tidak berubah ketika nama tamu diperbaiki, supaya tautan yang sudah dibagikan tetap berfungsi. Tombol Salin tautan dan ekspor CSV memakai tautan nama setelah migrasi kedua diterapkan.
 
-Tautan lama `?to=Nama` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat digunakan untuk menyimpan RSVP ke database. Kode acak pada tautan dibuat database, bukan dari nama.
+Siapa pun yang mengetahui atau menebak tautan nama dapat melihat dan memperbarui RSVP penerima tersebut. Jangan menerbitkan daftar tautan ke tempat umum. Tautan bisa dicabut dengan menonaktifkan tamu. Penanda “terkirim” di dashboard diisi manual dan bukan bukti pengiriman/penerimaan WhatsApp.
+
+Tautan token acak lama tetap dapat menyimpan RSVP dan mengarah ke tamu yang sama. Tautan lama `?to=Nama` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat digunakan untuk menyimpan RSVP ke database.
 
 ## Alur RSVP
 

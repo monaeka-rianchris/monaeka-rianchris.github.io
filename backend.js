@@ -2,7 +2,7 @@
   'use strict';
   const config = window.BACKEND_CONFIG || {};
   const token = new URLSearchParams(location.search).get('guest') || '';
-  const validToken = /^[a-f0-9]{64}$/.test(token);
+  const validToken = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(token) && token.length <= 120;
   let client;
   let guest = null;
   function configured() {

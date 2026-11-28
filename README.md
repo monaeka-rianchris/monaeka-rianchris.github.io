@@ -1,8 +1,8 @@
 # Undangan Pernikahan — Batak Nauli
 
-Undangan pernikahan Rian Chris Sesario Sinaga & Monaeka Sitinjak pada Sabtu, 23 Januari 2027 di Batam. Frontend HTML/CSS/JavaScript tetap tanpa proses build dan dapat dihosting di GitHub Pages. Backend Supabase menyediakan daftar tamu, RSVP terpusat, autentikasi admin, dan analytics dasar. Foto, ornamen Batak, font, musik, dan SDK Supabase disimpan lokal di `assets/`.
+Undangan pernikahan Monaeka Sitinjak & Rian Chris Sesario Sinaga pada Sabtu, 23 Januari 2027 di Batam. Frontend HTML/CSS/JavaScript tetap tanpa proses build dan dapat dihosting di GitHub Pages. Backend Supabase menyediakan daftar tamu, RSVP terpusat, autentikasi admin, dan analytics dasar. Foto, ornamen Batak, font, musik, dan SDK Supabase disimpan lokal di `assets/`.
 
-**Status aktivasi:** `backend-config.js` masih kosong. Kode backend siap, tetapi database cloud dan akun admin belum diprovisikan. Selama belum diaktifkan, undangan memakai alur WhatsApp sebelumnya. Ikuti [panduan aktivasi](docs/SETUP-SUPABASE.md) untuk menerapkan migrasi dan menghubungkan proyek Supabase.
+Konfigurasi publik Supabase sudah diisi di `backend-config.js`. Ikuti [panduan aktivasi](docs/SETUP-SUPABASE.md) untuk menerapkan migrasi database dan mendaftarkan akun admin. Migrasi kedua mengaktifkan tautan berdasarkan nama penerima.
 
 ## GitHub Pages
 
@@ -12,7 +12,7 @@ Alamat website setelah GitHub Pages aktif: https://monaeka-rianchris.github.io/
 
 Dashboard: `https://monaeka-rianchris.github.io/admin.html`.
 
-Undangan personal dibuat melalui dashboard dengan `?guest=kode-acak`. Tautan lama `?to=Nama%20Tamu` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat menyimpan RSVP ke database.
+Undangan personal dibuat melalui dashboard dengan nama penerima, misalnya `?guest=bapak-budi`. Nama yang sama mendapat akhiran `-2`, `-3`, dan seterusnya. Tautan tetap sama jika nama diperbaiki, dan tautan token acak lama tetap berfungsi. Terapkan migrasi `202611280002_guest_name_links.sql` untuk mengaktifkannya pada database yang sudah ada. Tautan lama `?to=Nama%20Tamu` tetap menampilkan nama dan menyiapkan WhatsApp, tetapi tidak dapat menyimpan RSVP ke database.
 
 ## Menjalankan secara lokal
 
@@ -26,15 +26,17 @@ Lalu buka http://localhost:8080.
 
 ## Mengganti isi undangan
 
-Edit `config.js` untuk mengganti nama pasangan, tanggal, foto, orang tua, acara, kisah cinta, daftar turut mengundang, galeri, dan musik. Jadwal saat ini adalah **Sabtu, 23 Januari 2027**: pemberkatan pukul **09.00–11.00 WIB** di Gereja GPdI Shalom Batam, Jl. Bida Ayu Pintu 1, Kec. Sei Beduk, Kota Batam; acara adat pukul **12.00–17.00 WIB** di Gedung Serbaguna Lt. 4 Bida Ayu Trade Center, Kec. Sei Beduk, Kota Batam. Hitungan mundur berhenti di nol ketika tanggal tersebut sudah berlalu. Foto, kisah cinta, serta daftar turut mengundang masih menggunakan data contoh dari referensi dan dapat diganti.
+Edit `config.js` untuk mengganti nama pasangan, tanggal, foto, orang tua, acara, kisah cinta, galeri, dan musik. Jadwal saat ini adalah **Sabtu, 23 Januari 2027**: pemberkatan pukul **09.00–11.00 WIB** di Gereja GPdI Shalom Batam, Jl. Bida Ayu Pintu 1, Kec. Sei Beduk, Kota Batam; acara adat pukul **12.00–17.00 WIB** di Gedung Serbaguna Lt. 4 Bida Ayu Trade Center, Kec. Sei Beduk, Kota Batam. Hitungan mundur berhenti di nol ketika tanggal tersebut sudah berlalu. Kisah cinta sudah menggunakan cerita pasangan; foto masih menggunakan data contoh dari referensi dan dapat diganti.
 
 Isi `whatsapp` dengan nomor pengantin berformat internasional, misalnya format `62812xxxxxxxx`, tanpa tanda `+`. Jika kosong, pengunjung memilih kontak tujuan di WhatsApp.
+
+Bagian **Wedding Gift** berada sebelum RSVP. Isi `gift.mandiri.accountNumber` dan `gift.mandiri.accountName` untuk transfer Mandiri, `gift.bank.accountNumber` dan `gift.bank.accountName` untuk transfer BRI, serta `gift.delivery.recipient` dan `gift.delivery.address` untuk kirim kado, di `config.js`. Mandiri milik mempelai perempuan ditampilkan lebih dahulu, lalu BRI milik mempelai pria. Nomor rekening harus berupa teks dalam tanda kutip agar angka nol di awal tidak hilang. Tamu membuka pilihan melalui tombol **Klik di sini**, lalu dapat menyalin nomor rekening atau alamat. Selama data belum lengkap, informasi ditampilkan sebagai belum tersedia dan tombol salin terkait dinonaktifkan.
 
 ## Fitur
 
 - Sampul dengan slideshow dan animasi pembuka.
 - Tampilan responsif, profil mempelai, kisah cinta, dan rangkaian acara.
-- Hitungan mundur dan unduhan kalender `.ics`.
+- Hitungan mundur dan pilihan simpan acara ke Google Calendar / Outlook tanpa mengunduh file; file `.ics` tersedia untuk Apple Calendar dan aplikasi lain. Tamu dapat memilih Pemberkatan Nikah atau Acara Adat, dengan waktu dan lokasi mengikuti acara di `config.js`. Tautan membuka formulir acara yang perlu disimpan oleh tamu; aplikasi atau browser yang membukanya mengikuti pengaturan perangkat.
 - Tautan lokasi Google Maps.
 - Galeri dengan lightbox, navigasi keyboard, dan penutupan Escape.
 - Musik lokal dengan kontrol putar/jeda.

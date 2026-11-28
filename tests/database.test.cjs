@@ -24,6 +24,7 @@ test('database invitation access, RSVP, quota and analytics', async t => {
     await q('insert into public.invitation_admins values ($1)', [admin]);
     const [g] = await q('insert into public.invitation_guests(name, quota, token) values ($1, 2, $2) returning id', ['Keluarga Pengujian', token]);
     await q('insert into public.invitation_guests(name, token) values ($1, $2)', ['Penerima Kedua', otherToken]);
+    await db.exec(await fs.readFile(path.join(__dirname, '../supabase/migrations/202611280002_guest_name_links.sql'), 'utf8'));
 
     await t.test('anonymous cannot read or write private tables or admin list', async () => {
       await role('anon');
@@ -93,5 +94,84 @@ test('database invitation access, RSVP, quota and analytics', async t => {
       await assert.rejects(q('select public.submit_invitation_rsvp($1,$2,$3,$4,$5)', [token, 'Pengujian', '', 'Hadir', 1]), /tidak aktif/);
       assert.equal(await scalar('select public.record_invitation_event($1,$2,$3,$4,$5)', [token, visitor, session, 'maps', 'mobile']), false);
     });
+    await t.test('existing guests receive name links; revoked links remain revoked', async () => {
+      assert.equal(await scalar('select public.get_invitation($1)', ['keluarga-pengujian']), null);
+      await assert.rejects(q('select public.submit_invitation_rsvp($1,$2,$3,$4,$5)', ['keluarga-pengujian', 'Pengujian', '', 'Hadir', 1]), /tidak aktif/);
+      assert.equal(await scalar('select public.record_invitation_event($1,$2,$3,$4,$5)', ['keluarga-pengujian', visitor, session, 'visit', 'mobile']), false);
+      const named = await scalar('select public.get_invitation($1)', ['penerima-kedua']);
+      assert.deepEqual(named, await scalar('select public.get_invitation($1)', [otherToken]));
+      assert.equal(named.name, 'Penerima Kedua');
+    });
+    await t.test('name links retain quota checks, save RSVP and share analytics with legacy tokens', async () => {
+      await assert.rejects(q('select public.submit_invitation_rsvp($1,$2,$3,$4,$5)', ['penerima-kedua', 'Penerima Kedua', '', 'Hadir', 2]), /kuota/);
+      const saved = await scalar('select public.submit_invitation_rsvp($1,$2,$3,$4,$5)', ['penerima-kedua', 'Penerima Kedua', 'Terima kasih', 'Hadir', 1]);
+      assert.equal(saved.saved, true);
+      const named = await scalar('select public.get_invitation($1)', ['penerima-kedua']);
+      assert.equal(named.rsvp.partySize, 1);
+      assert.deepEqual(named, await scalar('select public.get_invitation($1)', [otherToken]));
+      for (const reference of ['penerima-kedua', otherToken]) assert.equal(await scalar('select public.record_invitation_event($1,$2,$3,$4,$5)', [reference, visitor, session, 'visit', 'mobile']), true);
+      await role('authenticated', admin);
+      assert.equal((await scalar('select public.invitation_analytics()')).totals.visits, 2);
+    });
+    await t.test('new guests get unique name links that survive edits', async () => {
+      const insert = async name => (await q('insert into public.invitation_guests(name) values($1) returning id, slug', [name]))[0];
+      const first = await insert('Bapak Budi');
+      assert.equal(first.slug, 'bapak-budi');
+      assert.equal((await insert('Bapak Budi')).slug, 'bapak-budi-2');
+      assert.equal((await insert('Bapak Budi-2')).slug, 'bapak-budi-2-2');
+      assert.equal((await insert('  BAPAK, Budi!  ')).slug, 'bapak-budi-3');
+      assert.equal((await insert('José & Renée')).slug, 'jose-renee');
+      assert.equal((await insert('王先生')).slug, 'tamu');
+      assert.equal((await insert('😊😊')).slug, 'tamu-2');
+      assert.equal((await insert('c'.repeat(64))).slug, 'tamu-' + 'c'.repeat(64));
+      await q("update public.invitation_guests set name='Bapak Budi Santoso', slug='ganti-tautan' where id=$1", [first.id]);
+      await role('anon');
+      assert.equal((await scalar('select public.get_invitation($1)', ['bapak-budi'])).name, 'Bapak Budi Santoso');
+      assert.equal(await scalar('select public.get_invitation($1)', ['ganti-tautan']), null);
+    });
+    await t.test('malformed names and unknown links cannot resolve or save', async () => {
+      for (const reference of ['', '../admin', 'Bapak Budi', '-budi', 'budi--santoso', 'x'.repeat(121), 'tidak-terdaftar']) {
+        assert.equal(await scalar('select public.get_invitation($1)', [reference]), null);
+        await assert.rejects(q('select public.submit_invitation_rsvp($1,$2,$3,$4,$5)', [reference, 'Pengujian', '', 'Hadir', 1]), /tidak valid|tidak aktif/);
+      }
+    });
   } finally { await db.close(); }
+});
+
+test('frontend accepts name links and legacy tokens for invitation, RSVP and analytics', async () => {
+  const vm = require('node:vm');
+  const source = await fs.readFile(path.join(__dirname, '../backend.js'), 'utf8');
+  for (const reference of ['bapak-budi', 'bapak-budi-2', 'a'.repeat(64), '../admin', 'budi--santoso', 'x'.repeat(121), '']) {
+    const calls = [];
+    const storage = { getItem: () => null, setItem: () => {} };
+    const context = {
+      window: {
+        BACKEND_CONFIG: { supabaseUrl: 'https://example.supabase.co', publishableKey: 'sb_publishable_test', analyticsEnabled: true },
+        supabase: { createClient: () => ({ rpc: async (name, params) => {
+          calls.push({ name, params });
+          return { data: name === 'get_invitation' ? { name: 'Bapak Budi', quota: 2 } : true, error: null };
+        } }) }
+      },
+      location: { search: reference ? '?guest=' + encodeURIComponent(reference) : '' },
+      URL, URLSearchParams, navigator: { doNotTrack: '0' }, innerWidth: 800,
+      localStorage: storage, sessionStorage: storage,
+      crypto: { randomUUID: () => '30000000-0000-4000-8000-000000000003' },
+      document: { createElement: () => ({}), head: { append: () => {} } }
+    };
+    vm.runInNewContext(source, context);
+    const backend = context.window.invitationBackend;
+    const state = await backend.ready;
+    const valid = ['bapak-budi', 'bapak-budi-2', 'a'.repeat(64)].includes(reference);
+    assert.equal(state.mode, valid ? 'guest' : reference ? 'invalid' : 'general');
+    if (valid) {
+      await backend.submit({ name: 'Bapak Budi', message: '', attendance: 'Hadir', partySize: 2 });
+      await backend.track('open');
+      assert.ok(calls.some(call => call.name === 'submit_invitation_rsvp'));
+      assert.ok(calls.some(call => call.name === 'record_invitation_event'));
+      assert.ok(calls.every(call => call.params.p_token === reference));
+    } else {
+      await assert.rejects(backend.submit({}), /tautan personal/);
+      assert.equal(calls.length, 0);
+    }
+  }
 });
