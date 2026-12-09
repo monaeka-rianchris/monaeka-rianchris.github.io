@@ -77,7 +77,7 @@
   const openDialog = dialog => { dialog.showModal(); document.body.classList.add('dialog-open'); };
   c.gallery.forEach((src, i) => {
     const button = make('button', 'gallery-item reveal'); button.type = 'button'; button.setAttribute('aria-label', 'Perbesar foto ' + (i + 1));
-    const image = make('img'); image.src = src; image.alt = 'Kenangan ' + c.couple + ', foto ' + (i + 1); image.loading = 'lazy'; image.width = 600; image.height = 800;
+    const image = make('img'); image.loading = 'lazy'; image.decoding = 'async'; image.src = src; image.alt = 'Kenangan ' + c.couple + ', foto ' + (i + 1); image.width = 600; image.height = 800;
     const expand = make('span', 'gallery-expand'); expand.append(icon('expand')); button.append(image, expand);
     button.addEventListener('click', () => { showPhoto(i); openDialog(lightbox); }); $('#gallery-grid').append(button);
   });
